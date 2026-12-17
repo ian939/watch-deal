@@ -173,6 +173,30 @@ def size(title, body):
     return ""
 
 
+def excluded(brand, model, title, body, sz=""):
+    """여성용·쿼츠면 그 이유를, 아니면 "" 를 돌려준다. (사용자는 남성용 기계식만 거래한다)"""
+    t, b = (title or "").lower(), (body or "").lower()[:400]
+    auto = re.search(r"오토매틱|오토메틱|automatic|자동\s?(무브|시계)?|기계식|셀프\s?와인딩|수동|매뉴얼\s?와인딩|핸드\s?와인딩|칼리버|cal\.", t + " " + b)
+    if re.search(r"쿼츠|쿼터|쿼쯔|quartz|건전지|배터리\s?(교체|교환|방전|갈)|전지\s?교체|솔라비트|solarbeat", t + " " + b) \
+            and not re.search(r"쿼츠\s?(아님|아닙|x)|(not|non)[\s-]?quartz", t + " " + b):
+        return "쿼츠"
+    if brand == "까르띠에" and not auto and sz not in ("XL", "라지") and re.search(r"팬더|머스트|솔로|드모아젤", model):
+        return "쿼츠"                       # 팬더·탱크 머스트·탱크 솔로는 큰 사이즈 일부만 기계식
+    m = re.match(r"([\d.]+)mm", sz)
+    mm = float(m.group(1)) if m else None
+    if mm and mm >= 38:
+        return ""
+    if re.search(r"여성|여자|레이디|lady|ladies|우먼|women", t) or re.search(r"여성\s?용|여성\s?시계|레이디|lady|ladies", b):
+        return "여성용"
+    if re.search(r"(?<![a-z])sm(?![a-z])|스몰(?!\s?세컨)|small(?!\s?second)|미니|(?<![a-z])mini(?![a-z])", t) or sz in ("스몰", "미니") and "스몰세컨" not in t.replace(" ", ""):
+        return "여성용"
+    if brand == "까르띠에" and (re.search(r"드모아젤|베누아|팬더", model) or "발롱" in model and re.search(r"(?<!\d)(28|33)(?!\d)", t)):
+        return "여성용"
+    if mm and "탱크" not in model and mm < (35 if brand == "까르띠에" else 36):   # 탱크는 원래 작다. 산토스 미디움(35.1mm)은 남성도 찬다
+        return "여성용"
+    return ""
+
+
 def package(title, body):
     s = (title or "") + "\n" + (body or "")
     if NO_WARRANTY.search(s):

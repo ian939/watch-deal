@@ -4,6 +4,7 @@
 import argparse
 import csv
 import math
+import os
 import re
 import statistics as st
 import sys
@@ -13,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 
 from watchdeal import db
-from watchdeal.models import JUNK, classify, material, size
+from watchdeal.models import JUNK, classify, excluded, material, size
 from watchdeal.queries import BUNJANG_QUERIES
 from watchdeal.refs import package, reference, stamp_year
 
@@ -30,7 +31,8 @@ since = (datetime.now(timezone.utc) - timedelta(days=a.days)).strftime("%Y-%m-%d
 MONTH_Q = {q for qs in BUNJANG_QUERIES.values() for q in qs}
 
 con = db.connect()
-items, seen = [], set()
+items, seen, dropped = [], set(), {}
+KEEP_ALL = os.environ.get("WD_KEEP_ALL") == "1"      # 여성용·쿼츠도 넣어서 볼 때
 for r in con.execute("SELECT * FROM listings WHERE price BETWEEN ? AND ? AND status!='wanted'", (a.min, a.max)):
     if JUNK.search(r["title"] or ""):
         continue
@@ -39,6 +41,10 @@ for r in con.execute("SELECT * FROM listings WHERE price BETWEEN ? AND ? AND sta
         continue
     when = r["created_at"] or (r["updated_at"] if r["source"] == "bunjang" and r["query"] in MONTH_Q else None)
     if not when or when < since:
+        continue
+    why = excluded(brand, model, r["title"], r["body"], size(r["title"], r["body"]))
+    if why and not KEEP_ALL:
+        dropped[why] = dropped.get(why, 0) + 1
         continue
     key = (brand, re.sub(r"\W", "", (r["title"] or "").lower())[:22], r["price"])   # 같은 글을 여러 번·여러 곳에 올린 것
     if key in seen:

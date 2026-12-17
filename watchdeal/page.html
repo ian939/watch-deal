@@ -72,11 +72,11 @@ pre{margin:0;white-space:pre-wrap;font:13.5px/1.55 inherit;background:var(--chip
 <header>
   <h1>저평가 매물 후보</h1>
   <div class="made" id="made"></div>
-  <div class="note"><b>시세는 전부 호가 기준이라 순차익은 낙관적입니다.</b> 싸게 나온 이유(상태·가품·모델 오분류)가 따로 있는 경우가 많으니 확인 표시를 먼저 보세요. 신뢰도 "낮음"은 모델이 섞인 묶음과 비교한 값이라 대부분 착시입니다. 이 화면은 아무에게도 연락하지 않습니다.</div>
+  <div class="note"><b>예상 재판매가는 호가가 아니라 실제로 팔리는 값 기준입니다</b>(같은 조건 호가 × 모델별 실제 판매 비율). 싸게 나온 이유(상태·가품·모델 오분류)가 따로 있는 경우가 많으니 확인 표시를 먼저 보세요. 여성용·쿼츠는 뺐습니다. 신뢰도 "낮음"은 모델이 섞인 묶음과 비교한 값이라 대부분 착시입니다. 이 화면은 아무에게도 연락하지 않습니다.</div>
   <details class="how"><summary>계산 방식</summary><ul id="how"></ul></details>
 </header>
 <div class="bar"><div class="bar-in">
-  <div class="seg" id="kind"><button data-v="">전체</button><button data-v="바로 후보">바로</button><button data-v="네고 후보">네고</button></div>
+  <div class="seg" id="kind"><button data-v="">전체</button><button data-v="바로 후보">바로</button><button data-v="네고 후보">네고</button><button data-v="관찰">관찰</button></div>
   <div class="seg" id="grade"><button data-v="높음">높음</button><button data-v="중간">중간</button><button data-v="낮음">낮음</button></div>
   <select id="brand" aria-label="브랜드"></select>
   <select id="src" aria-label="채널"></select>
@@ -115,7 +115,8 @@ function card(d) {
   <div class="title">${esc(d.title)}<br>${esc(d.region)} · ${d.when} 등록</div>
   <div class="nums"><div><span>호가</span><b>${man(d.price)}</b></div><div><span>예상 재판매</span><b>${man(d.resale)}</b></div>
     <div><span>비용${d.need_oh ? "(오버홀)" : ""}</span><b>${man(d.cost)}</b></div><div class="profit"><span>순차익</span><b>${man(d.profit)}</b></div></div>
-  <div class="spec">${d.kind === "네고 후보" ? `<b>${man(d.offer)}만원</b>까지 깎으면 순차익 ${man(DATA.meta.min_profit)}만원` : `${man(d.offer)}만원 이하로 사면 순차익 ${man(DATA.meta.min_profit)}만원 이상`}</div>
+  <div class="spec">같은 조건 호가 ${man(d.ask)}만 → 재판매 ${man(d.resale)}만 (${esc(d.basis)})</div>
+  <div class="spec">${d.kind !== "바로 후보" ? `<b>${man(d.offer)}만원</b>까지 내려와야 순차익 ${man(DATA.meta.min_profit)}만원 (지금보다 −${Math.round((1 - d.offer / d.price) * 100)}%)` : `${man(d.offer)}만원 이하로 사면 순차익 ${man(DATA.meta.min_profit)}만원 이상`}</div>
   <div class="flags">${d.flags.length ? d.flags.map(f => `<span class="flag ${bad.test(f) ? "bad" : ""}">${esc(f)}</span>`).join("") : `<span class="flag ok">특이 신호 없음</span>`}</div>
   <div class="draft"><pre>${esc(d.draft)}</pre><button class="btn" data-a="copy">초안 복사</button></div>
   <div class="acts"><a class="btn go" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">매물 보기</a>
@@ -131,7 +132,8 @@ function render() {
   document.querySelectorAll("#grade button").forEach(b => b.classList.toggle("on", st.grade.includes(b.dataset.v)));
   for (const k of ["brand", "src", "sort"]) $("#" + k).value = st[k];
   $("#star").checked = st.star; $("#showhide").checked = st.showhide;
-  const key = {profit: d => -d.profit, when: d => -Date.parse(d.when), price: d => d.price, rate: d => -d.profit / d.price}[st.sort];
+  const rank = d => ["바로 후보", "네고 후보", "관찰"].indexOf(d.kind) * 1e12;
+  const key = {profit: d => rank(d) - d.profit, when: d => -Date.parse(d.when), price: d => d.price, rate: d => -d.profit / d.price}[st.sort];
   const rows = DATA.items.filter(d => (!st.kind || d.kind === st.kind) && st.grade.includes(d.grade) && (!st.brand || d.brand === st.brand)
     && (!st.src || d.src === st.src) && (!st.star || mark[d.id] === "star") && (st.showhide || mark[d.id] !== "hide")).sort((x, y) => key(x) - key(y));
   $("#count").textContent = `${rows.length}건 / 전체 ${DATA.items.length}건`;

@@ -23,8 +23,10 @@ LO, HI = (int(x) for x in a.budget.split("-"))
 NEGO = 0.05            # 내가 되팔 때 호가에서 깎아 줄 폭 (가정)
 OVERHAUL = 400_000     # 오버홀 30~50만원의 가운데
 ETC = 50_000           # 이동·소모품
+WATCH_ROOM = 0.15      # 목표 매입가보다 이만큼까지 비싼 매물은 '관찰'로 남긴다
 ASK_ROOM = 0.07        # 판매자에게 기대할 수 있는 네고 폭 (가정)
 since = (datetime.now(timezone.utc) - timedelta(days=a.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+CAL = json.load(open("data/calib.json", encoding="utf-8")) if os.path.exists("data/calib.json") else None   # py calib.py 가 만든다
 fine_n = {}
 for it in pt.items:
     fine_n[it["fine"]] = fine_n.get(it["fine"], 0) + 1
@@ -42,11 +44,29 @@ def in_area(r):
     return "불명"
 
 
+def realized(it):
+    """호가 → 실제로 팔리는 값의 비율과 근거. 보정 파일이 없으면 예전처럼 호가에서 NEGO 만큼만 깎는다."""
+    if not CAL:
+        return 1 - NEGO, "호가 기준"
+    g = CAL["group"].get("|".join(it["coarse"]))
+    if g and g.get("anchor") and not (g["exclude"] and re.search(g["exclude"], (it["r"]["title"] or "") + " " + (it["ref"] or ""), re.I)):
+        c, age = pt.coef[it["brand"]], lambda y: min(pt.MAX_AGE, max(0, pt.NOW - y))
+        v = g["anchor"] * math.exp(c["age"] * (age(it["year"]) - age(g["year"])) if it["year"] and g["year"] else 0)   # 최근 연식일수록 조금씩 더 붙는다
+        v *= math.exp({"풀세트": 0, "보증서만": c["보증서만"], "보증서 없음": c["보증서 없음"], "불명": c["구성 불명"]}[it["pkg"]])
+        return v / pt.predict(it, it["year"], it["pkg"]), f"직접 지정한 기준가 ({g['year']}년 {g['anchor'] / 10000:,.0f}만)"
+    if g:
+        return g["ratio"], "직접 지정한 기준가" if g["src"] == "직접 지정" else f"실거래 기록 {g['n']}건"
+    b = CAL["brand"].get(it["brand"])
+    if b:
+        return b["ratio"], f"{it['brand']} 다른 모델 실거래 {b['n']}건"
+    return CAL["glob"], "전체 실거래 평균"
+
+
 def flags(it, exp):
     r, f = it["r"], []
     s = (r["title"] or "") + "\n" + (r["body"] or "")
-    if it["price"] < exp * 0.7:
-        f.append("예상가의 70% 미만 — 너무 쌈")
+    if it["price"] < exp * 0.6:
+        f.append("같은 조건 호가의 60% 미만 — 너무 쌈")
     if re.search(r"선입금|선결제|입금\s?먼저|택배\s?만|택배거래만|직거래\s?(불가|안)|카톡\s?아이디|오픈\s?채팅|텔레그램", s):
         f.append("선입금·택배만·외부 메신저 문구")
     if re.search(r"해외\s?(구매|직구|스탬핑)|병행|일본\s?(구매|스탬핑)|홍콩", s):
@@ -94,10 +114,12 @@ for it in pt.items:
     exp = pt.predict(it, it["year"], it["pkg"])       # 이 조건의 시계가 세 채널 평균으로 올라오는 호가
     if not exp:
         continue
-    resale = exp * (1 - NEGO)
+    ratio, basis = realized(it)
+    resale = exp * ratio
     body = (r["body"] or "") + (r["title"] or "")
     age = (pt.NOW - it["year"]) if it["year"] else None
-    need_oh = not re.search(r"오버홀\s?(완료|했|함|받|이력)|점검\s?완료", body) and (age is None or age >= 6)
+    no_oh = not re.search(r"오버홀\s?(완료|했|함|받|이력)|점검\s?완료", body)
+    need_oh = no_oh and age is not None and age >= 10          # 10년 넘은 것만 오버홀 비용을 뺀다. 6~9년은 확인 표시만
     cost = ETC + (OVERHAUL if need_oh else 0)
     profit = resale - it["price"] - cost
     offer = int((resale - cost - a.min_profit) // 50000 * 50000)       # 이 값에 사면 순차익 50만원
@@ -105,6 +127,8 @@ for it in pt.items:
         kind = "바로 후보"
     elif offer >= it["price"] * (1 - ASK_ROOM):
         kind = "네고 후보"
+    elif offer >= it["price"] * (1 - WATCH_ROOM):
+        kind = "관찰"               # 아직 비싸다. 가격을 내리면 후보가 된다
     else:
         continue
     n, key = fine_n.get(it["fine"], 0), it["fine"][3]
@@ -117,30 +141,34 @@ for it in pt.items:
     area = in_area(r)
     if area == "지역 밖":
         continue
-    cands.append(dict(it=it, exp=exp, resale=resale, cost=cost, need_oh=need_oh, profit=profit, offer=offer, kind=kind, grade=grade, n=n,
-                      area=area, flags=flags(it, exp), when=when[:10]))
+    fl = flags(it, exp)
+    if no_oh and age is not None and 6 <= age < 10:
+        fl.append("6년 이상 — 오버홀 이력 확인")
+    cands.append(dict(it=it, exp=exp, ask=exp, basis=basis, ratio=ratio, resale=resale, cost=cost, need_oh=need_oh, profit=profit, offer=offer, kind=kind, grade=grade, n=n,
+                      area=area, flags=fl, when=when[:10]))
 
-cands.sort(key=lambda c: (c["kind"] != "바로 후보", "높중낮".index(c["grade"][0]), len([f for f in c["flags"] if "너무 쌈" in f or "선입금" in f or "고장" in f]), -c["profit"]))
+cands.sort(key=lambda c: (("바로 후보", "네고 후보", "관찰").index(c["kind"]), "높중낮".index(c["grade"][0]), len([f for f in c["flags"] if "너무 쌈" in f or "선입금" in f or "고장" in f]), -c["profit"]))
 man = pt.man
 out = ["# 저평가 매물 후보", "",
        f"- 만든 시각: {datetime.now().strftime('%Y-%m-%d %H:%M')} · 최근 {a.days}일 등록 · 판매중 · 호가 {man(LO)}~{man(HI)}만원 · 서울·수도권(또는 지역 불명)",
        "- **아무에게도 연락하지 않았다.** 아래 초안은 보고 고쳐서 직접 보내는 용도다",
-       f"- 계산: 예상 재판매가 = 같은 조건(레퍼런스·소재·연식·구성) 매물의 예상 호가 × {1 - NEGO:.0%} (내가 팔 때 깎아 줄 폭)",
-       f"  순차익 = 예상 재판매가 − 호가 − 비용(기타 {man(ETC)}만 + 오버홀 {man(OVERHAUL)}만: 6년 넘었거나 연식 모르고 오버홀 언급이 없을 때)",
-       f"- 바로 후보 = 호가 그대로 사도 순차익 {man(a.min_profit)}만원 이상. 네고 후보 = 호가에서 {ASK_ROOM:.0%} 안쪽으로 깎으면 되는 것",
-       "- **주의: 시세가 전부 호가 기준이라 순차익은 낙관적이다.** 싸게 나온 이유(상태·가품·오분류)가 따로 있는 경우가 많다. 확인 표시를 먼저 볼 것",
+       "- 계산: 예상 재판매가 = 같은 조건(레퍼런스·소재·연식·구성) 매물의 예상 호가 × 실제 판매 비율"
+       + (f" (과거 실제 판매가와 직접 지정한 기준가로 모델별로 구함, 전체 평균 {CAL['glob']:.0%})" if CAL else f" {1 - NEGO:.0%}"),
+       f"  순차익 = 예상 재판매가 − 호가 − 비용(기타 {man(ETC)}만 + 오버홀 {man(OVERHAUL)}만: 10년 넘었고 오버홀 언급이 없을 때)",
+       f"- 바로 후보 = 호가 그대로 사도 순차익 {man(a.min_profit)}만원 이상. 네고 후보 = 호가에서 {ASK_ROOM:.0%} 안쪽으로 깎으면 되는 것. 관찰 = {WATCH_ROOM:.0%} 안쪽 (아직 비쌈)",
+       "- **주의: 싸게 나온 이유(상태·가품·오분류)가 따로 있는 경우가 많다.** 확인 표시를 먼저 볼 것. 여성용·쿼츠는 뺐다",
        "- 시세 신뢰도: 높음 = 같은 레퍼런스 5건 이상과 비교 / 중간 = 같은 레퍼런스 3~4건 또는 같은 크기 8건 이상(연식·구성 확인됨) / 낮음 = 그 외. **낮음은 모델이 섞인 묶음과 비교한 것이라 대부분 착시다**",
-       ""] + [f"{k}: " + ", ".join(f"신뢰도 {g} {sum(c['kind'] == k and c['grade'] == g for c in cands)}건" for g in ("높음", "중간", "낮음")) for k in ("바로 후보", "네고 후보")] + [""]
-for kind in ("바로 후보", "네고 후보"):
+       ""] + [f"{k}: " + ", ".join(f"신뢰도 {g} {sum(c['kind'] == k and c['grade'] == g for c in cands)}건" for g in ("높음", "중간", "낮음")) for k in ("바로 후보", "네고 후보", "관찰")] + [""]
+for kind in ("바로 후보", "네고 후보", "관찰"):
     sel = [c for c in cands if c["kind"] == kind]
     out += [f"## {kind} ({len(sel)}건)", "",
-            "| # | 신뢰도 | 비교 건수 | 모델 | 소재 | 레퍼런스 | 연식 | 구성 | 호가 | 예상 재판매가 | 비용 | 순차익 | 제안가 | 채널 | 지역 | 등록일 |", "|--:|---|--:|---|---|---|--:|---|--:|--:|--:|--:|--:|---|---|---|"]
+            "| # | 신뢰도 | 비교 건수 | 모델 | 소재 | 레퍼런스 | 연식 | 구성 | 호가 | 같은 조건 호가 | 예상 재판매가 | 근거 | 비용 | 순차익 | 제안가 | 채널 | 지역 | 등록일 |", "|--:|---|--:|---|---|---|--:|---|--:|--:|--:|---|--:|--:|--:|---|---|---|"]
     for i, c in enumerate(sel, 1):
         it = c["it"]
         out.append(f"| {i} | {c['grade']} | {c['n']} | {it['brand']} {it['model']} | {it['mat']} | {it['ref'] or '-'} | {it['year'] or '-'} | {it['pkg']} | {man(it['price'])} | "
-                   f"{man(c['resale'])} | {man(c['cost'])} | **{man(c['profit'])}** | {man(c['offer'])} | {it['src']} | {it['r']['region'] or c['area']} | {c['when']} |")
+                   f"{man(c['ask'])} | {man(c['resale'])} | {c['basis']} | {man(c['cost'])} | **{man(c['profit'])}** | {man(c['offer'])} | {it['src']} | {it['r']['region'] or c['area']} | {c['when']} |")
     out.append("")
-    detail = [(i, c) for i, c in enumerate(sel, 1) if c["grade"] != "낮음"]
+    detail = [(i, c) for i, c in enumerate(sel, 1) if c["grade"] != "낮음" and kind != "관찰"]
     for i, c in detail:
         it = c["it"]
         out += [f"### {kind} {i}. {it['r']['title']}", "", f"- 주소: {it['r']['url']}",
@@ -155,7 +183,7 @@ recs = []
 for c in cands:
     it, r = c["it"], c["it"]["r"]
     recs.append(dict(id=f"{r['source']}-{r['source_id']}", kind=c["kind"], grade=c["grade"], n=c["n"], brand=it["brand"], model=it["model"],
-                     mat=it["mat"], ref=it["ref"] or "", year=it["year"], pkg=it["pkg"], price=it["price"], resale=round(c["resale"]),
+                     mat=it["mat"], ref=it["ref"] or "", year=it["year"], pkg=it["pkg"], price=it["price"], ask=round(c["ask"]), basis=c["basis"], resale=round(c["resale"]),
                      cost=c["cost"], need_oh=c["need_oh"], profit=round(c["profit"]), offer=c["offer"], src=it["src"],
                      region=r["region"] or ("수도권" if c["area"] == "가능" else "지역 모름"), when=c["when"], title=r["title"] or "",
                      url=r["url"], image=r["image"] or "", flags=c["flags"], draft=draft(it, c["offer"] if c["kind"] == "네고 후보" else None)))
@@ -174,5 +202,5 @@ for path in a.html:
     print("화면:", path)
 print("\n".join(out[:10]))
 for line in out:
-    if line.startswith(("바로 후보:", "네고 후보:")) or "| 높음 |" in line or "| 중간 |" in line:
+    if line.startswith(("바로 후보:", "네고 후보:", "관찰:")) or "| 높음 |" in line or "| 중간 |" in line:
         print(line[:200])
