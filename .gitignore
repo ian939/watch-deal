@@ -1,0 +1,5 @@
+.env
+data/
+probe/
+__pycache__/
+trades.py

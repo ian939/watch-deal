@@ -1,0 +1,46 @@
+# watch-deal — 중고 시계 매물 수집기 (1단계)
+
+문서·계획: `OneDrive\Desktop\클로두\27. 시계거래자동화\plan.md`
+
+```
+py run.py daangn            # 당근: 검색어별 매물 (본문·거래완료·등록일·지역 포함)
+py run.py bunjang           # 번개장터: 브랜드별 최근 한 달 등록분 (예약·판매완료 포함) + 상세 본문
+py run.py details --limit N # 번개장터 상세 본문만 이어서 채우기 (건당 약 3초)
+py run.py all [--brand 튜더]
+py -m watchdeal.cafe data/cafe   # Aside 로 받아 온 시계거래소 JSON 을 DB 에 넣기
+py report.py --out 경로.md       # 최근 30일 현황표(모델×소재) + 거래완료 가격 수준 + 같은 이름의 .csv
+py price_table.py --out 경로.md  # 레퍼런스별 시세표 (연식·구성 조정) + 경로_매물.csv (매물별 예상 호가 대비 %)
+py deals.py --out 경로.md        # 저평가 후보 + 연락 초안 (연락은 하지 않음)
+```
+
+- 분류: `watchdeal/models.py` (모델·소재·크기), `watchdeal/refs.py` (레퍼런스 번호·연식·구성)
+- 시세 모델(`price_table.py`): 브랜드별로 log(호가) = 묶음 수준 + 연식 + 구성 + 거래완료 + 채널. 구성·거래완료·채널 효과는
+  전 브랜드 공통 추정, 연식만 브랜드별. 비교 묶음은 같은 레퍼런스(3건↑) → 같은 크기 → 모델·소재 전체 순.
+- `deals.py` 의 가정값(되팔 때 네고 5%, 오버홀 40만, 판매자 네고 여지 7%, 최소 순차익 50만)은 파일 위쪽 상수.
+
+- 저장: `data/watch.db` (SQLite). `listings` 한 줄 = 매물 하나, 가격·상태가 바뀌면 `price_history` 에 쌓인다.
+- 검색어: `watchdeal/queries.py`, 모델 분류 사전: `watchdeal/models.py`
+
+## 알아둘 것
+- 두 곳 모두 **직접 요청(curl)은 거절**된다. 실제 브라우저(Playwright, 창 띄움)로 공개 검색 화면을 열어 읽는다. 로그인하지 않는다.
+- 당근: 검색어 하나에 약 280건까지만, 정확도순으로 나온다(날짜순 아님). 그래서 인기 검색어는 최근 30일분이 다 잡히지 않는다 → 검색어를 모델 단위로 잘게 쪼갤수록 많이 잡힌다. 거래완료 매물은 검색어에 따라 섞여 나오기도 하고 안 나오기도 한다.
+- 번개장터: 목록에는 본문·등록일이 없다. 150만원 이상만 상세 화면을 열어 채운다.
+- 시계거래소(네이버카페): Aside(로그인된 브라우저)로 목록·본문을 읽어 JSON 으로 받고 `py -m watchdeal.cafe data/cafe` 로 넣는다. 게시판 menuid 832 한 곳, 검색 주소는 `.../menus/832?page=1&size=50&ta=SUBJECT&p=1M&q=브랜드`. Aside 는 `C:/dev` 에 못 써서 자기 세션 artifacts 폴더에 저장한다 → 복사해 온다. 판매완료 글은 가격을 지운 경우가 많다.
+
+## 후보 화면 (HTML)
+
+`py deals.py` 를 돌리면 md 와 함께 `docs/index.html`(보기용 화면)과 `data/deals.json`(알림용)이 나온다.
+- 화면은 파일 하나로 끝난다 (자료가 안에 들어 있음, 서버 불필요). 틀은 `watchdeal/page.html`.
+- `docs/` 는 GitHub Pages 가 그대로 내보내는 폴더다. 저장소에 올리고 Settings → Pages → Branch `main` / 폴더 `/docs` 를 고르면
+  `https://<계정>.github.io/<저장소>/` 로 열린다. 그 주소를 `.env` 의 `PAGE_URL` 에 적으면 알림에 링크가 붙는다.
+- **Pages 주소는 저장소가 비공개여도 누구나 열 수 있다** (무료 계정). 검색에는 안 잡히게 해 두었지만(noindex) 주소를 아는 사람은 본다.
+- 관심·제외 표시는 그 기기 브라우저에만 저장된다. `.../#<매물id>` 로 들어가면 그 카드로 바로 간다.
+
+## 텔레그램 알림 (`notify.py`)
+
+나에게만 보낸다. 판매자에게는 아무것도 보내지 않는다.
+1. 텔레그램에서 `@BotFather` → `/newbot` → 이름·아이디 입력 → 받은 토큰을 `.env` 의 `TELEGRAM_BOT_TOKEN=` 뒤에 붙인다.
+2. 만든 봇을 열어 아무 말이나 보낸다.
+3. `py notify.py setup` — 채팅방 번호를 찾아 `.env` 에 적고 확인 문자를 보낸다.
+4. `py notify.py deals` — 새 후보(신뢰도 높음·중간)만 묶어 한 통. `--dry` 는 보내지 않고 내용만 출력.
+   보낸 매물은 `notified` 표에 적어 두고, 가격이 바뀌었을 때만 다시 알린다.

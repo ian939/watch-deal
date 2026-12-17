@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>저평가 매물 후보</title>
+<style>
+:root{
+  --bg:#f4f2ee; --card:#fff; --ink:#1d1b18; --sub:#6d675e; --line:#e2ddd3;
+  --accent:#0f5c4d; --accent-bg:#e3f0ec; --warn:#a4541a; --warn-bg:#fbeadb;
+  --bad:#a12a2a; --bad-bg:#f9e1e1; --chip:#ece8e0;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#15140f; --card:#211f19; --ink:#efebe2; --sub:#a29a8c; --line:#37332a;
+  --accent:#6fcbb5; --accent-bg:#17342d; --warn:#eaa66a; --warn-bg:#3b2814;
+  --bad:#f08a8a; --bad-bg:#3d1c1c; --chip:#2e2b23;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+header{padding:20px 16px 8px;max-width:1100px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+.made{color:var(--sub);font-size:13px}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:13.5px}
+details.how{margin-top:8px;font-size:13.5px;color:var(--sub)}
+details.how summary{cursor:pointer;padding:8px 0}
+details.how li{margin:2px 0}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1100px;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;color:var(--sub);font:inherit;padding:0 12px;min-height:44px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:var(--bg);font-weight:600}
+select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 8px;max-width:46vw}
+label.chk{display:flex;align-items:center;gap:6px;min-height:44px;color:var(--sub);font-size:14px}
+label.chk input{width:20px;height:20px}
+#count{margin-left:auto;color:var(--sub);font-size:13px}
+main{max-width:1100px;margin:0 auto;padding:12px 16px 60px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;scroll-margin-top:130px}
+.card.hit{outline:3px solid var(--accent)}
+.card.hide{opacity:.45}
+.top{display:flex;gap:12px}
+.top img{width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none;background:var(--chip)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;background:var(--chip);color:var(--sub);white-space:nowrap}
+.tag.k1{background:var(--accent);color:var(--bg)}
+.tag.g높음{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.tag.g낮음{background:var(--bad-bg);color:var(--bad)}
+.name{font-weight:700;font-size:16px;line-height:1.3}
+.spec{color:var(--sub);font-size:13.5px}
+.title{font-size:13.5px;color:var(--sub);overflow-wrap:anywhere}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
+.nums div span{display:block;font-size:12px;color:var(--sub)}
+.nums div b{font-size:17px;font-variant-numeric:tabular-nums}
+.nums .profit b{color:var(--accent);font-size:20px}
+.flags{display:flex;flex-wrap:wrap;gap:4px}
+.flag{font-size:12.5px;padding:2px 8px;border-radius:8px;background:var(--warn-bg);color:var(--warn)}
+.flag.bad{background:var(--bad-bg);color:var(--bad);font-weight:600}
+.flag.ok{background:var(--accent-bg);color:var(--accent)}
+.acts{display:grid;grid-template-columns:1.3fr 1.3fr 1fr 1fr;gap:8px;margin-top:auto}
+.btn{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-decoration:none;cursor:pointer;padding:0 10px;white-space:nowrap}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.btn.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}
+pre{margin:0;white-space:pre-wrap;font:13.5px/1.55 inherit;background:var(--chip);border-radius:10px;padding:10px 12px}
+.draft{display:none;flex-direction:column;gap:8px}
+.draft.open{display:flex}
+.empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:40px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>저평가 매물 후보</h1>
+  <div class="made" id="made"></div>
+  <div class="note"><b>시세는 전부 호가 기준이라 순차익은 낙관적입니다.</b> 싸게 나온 이유(상태·가품·모델 오분류)가 따로 있는 경우가 많으니 확인 표시를 먼저 보세요. 신뢰도 "낮음"은 모델이 섞인 묶음과 비교한 값이라 대부분 착시입니다. 이 화면은 아무에게도 연락하지 않습니다.</div>
+  <details class="how"><summary>계산 방식</summary><ul id="how"></ul></details>
+</header>
+<div class="bar"><div class="bar-in">
+  <div class="seg" id="kind"><button data-v="">전체</button><button data-v="바로 후보">바로</button><button data-v="네고 후보">네고</button></div>
+  <div class="seg" id="grade"><button data-v="높음">높음</button><button data-v="중간">중간</button><button data-v="낮음">낮음</button></div>
+  <select id="brand" aria-label="브랜드"></select>
+  <select id="src" aria-label="채널"></select>
+  <select id="sort" aria-label="정렬">
+    <option value="profit">순차익 큰 순</option><option value="when">최근 등록 순</option><option value="price">호가 낮은 순</option><option value="rate">수익률 높은 순</option>
+  </select>
+  <label class="chk"><input type="checkbox" id="star"> 관심만</label>
+  <label class="chk"><input type="checkbox" id="showhide"> 제외한 것도</label>
+  <span id="count"></span>
+</div></div>
+<main id="list"></main>
+<script>
+const DATA = /*DATA*/{"meta":{},"items":[]};
+const SRC = {cafe:"시계거래소", daangn:"당근", bunjang:"번개장터"};
+const $ = s => document.querySelector(s);
+const man = v => Math.round(v / 10000).toLocaleString("ko-KR");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+let mark = store("wd-mark", {});                       // id → "star" | "hide" (이 기기에만 저장)
+let st = Object.assign({kind:"", grade:["높음","중간"], brand:"", src:"", sort:"profit", star:false, showhide:false}, store("wd-filter", {}));
+
+$("#made").textContent = `${DATA.meta.made} 기준 · ${DATA.meta.cond}`;
+$("#how").innerHTML = (DATA.meta.how || []).map(x => `<li>${esc(x)}</li>`).join("");
+const opts = (el, label, vals, name = v => v) => el.innerHTML = `<option value="">${label} 전체</option>` + vals.map(v => `<option value="${esc(v)}">${esc(name(v))}</option>`).join("");
+opts($("#brand"), "브랜드", [...new Set(DATA.items.map(d => d.brand))].sort());
+opts($("#src"), "채널", [...new Set(DATA.items.map(d => d.src))], v => SRC[v] || v);
+
+function card(d) {
+  const m = mark[d.id], bad = /너무 쌈|선입금|고장|정품/;
+  return `<article class="card ${m === "hide" ? "hide" : ""}" id="${esc(d.id)}">
+  <div class="top">${d.image ? `<img src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+    <div><div class="tags"><span class="tag ${d.kind === "바로 후보" ? "k1" : ""}">${d.kind}</span><span class="tag g${d.grade}">신뢰도 ${d.grade} · 비교 ${d.n}건</span><span class="tag">${SRC[d.src] || d.src}</span></div>
+    <div class="name">${esc(d.brand)} ${esc(d.model)}</div>
+    <div class="spec">${[d.mat, d.ref, d.year ? d.year + "년" : "연식 모름", d.pkg === "불명" ? "구성 모름" : d.pkg].filter(Boolean).map(esc).join(" · ")}</div></div></div>
+  <div class="title">${esc(d.title)}<br>${esc(d.region)} · ${d.when} 등록</div>
+  <div class="nums"><div><span>호가</span><b>${man(d.price)}</b></div><div><span>예상 재판매</span><b>${man(d.resale)}</b></div>
+    <div><span>비용${d.need_oh ? "(오버홀)" : ""}</span><b>${man(d.cost)}</b></div><div class="profit"><span>순차익</span><b>${man(d.profit)}</b></div></div>
+  <div class="spec">${d.kind === "네고 후보" ? `<b>${man(d.offer)}만원</b>까지 깎으면 순차익 ${man(DATA.meta.min_profit)}만원` : `${man(d.offer)}만원 이하로 사면 순차익 ${man(DATA.meta.min_profit)}만원 이상`}</div>
+  <div class="flags">${d.flags.length ? d.flags.map(f => `<span class="flag ${bad.test(f) ? "bad" : ""}">${esc(f)}</span>`).join("") : `<span class="flag ok">특이 신호 없음</span>`}</div>
+  <div class="draft"><pre>${esc(d.draft)}</pre><button class="btn" data-a="copy">초안 복사</button></div>
+  <div class="acts"><a class="btn go" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">매물 보기</a>
+    <button class="btn" data-a="draft">연락 초안</button>
+    <button class="btn ${m === "star" ? "on" : ""}" data-a="star">${m === "star" ? "★ 관심" : "☆ 관심"}</button>
+    <button class="btn ${m === "hide" ? "on" : ""}" data-a="hide">${m === "hide" ? "제외함" : "제외"}</button></div>
+</article>`;
+}
+
+function render() {
+  save("wd-filter", st);
+  document.querySelectorAll("#kind button").forEach(b => b.classList.toggle("on", b.dataset.v === st.kind));
+  document.querySelectorAll("#grade button").forEach(b => b.classList.toggle("on", st.grade.includes(b.dataset.v)));
+  for (const k of ["brand", "src", "sort"]) $("#" + k).value = st[k];
+  $("#star").checked = st.star; $("#showhide").checked = st.showhide;
+  const key = {profit: d => -d.profit, when: d => -Date.parse(d.when), price: d => d.price, rate: d => -d.profit / d.price}[st.sort];
+  const rows = DATA.items.filter(d => (!st.kind || d.kind === st.kind) && st.grade.includes(d.grade) && (!st.brand || d.brand === st.brand)
+    && (!st.src || d.src === st.src) && (!st.star || mark[d.id] === "star") && (st.showhide || mark[d.id] !== "hide")).sort((x, y) => key(x) - key(y));
+  $("#count").textContent = `${rows.length}건 / 전체 ${DATA.items.length}건`;
+  $("#list").innerHTML = rows.map(card).join("") || `<div class="empty">조건에 맞는 매물이 없습니다.</div>`;
+}
+
+$("#kind").onclick = e => { if (e.target.dataset.v !== undefined) { st.kind = e.target.dataset.v; render() } };
+$("#grade").onclick = e => { const v = e.target.dataset.v; if (!v) return;
+  st.grade = st.grade.includes(v) ? st.grade.filter(x => x !== v) : [...st.grade, v]; render() };
+for (const k of ["brand", "src", "sort"]) $("#" + k).onchange = e => { st[k] = e.target.value; render() };
+$("#star").onchange = e => { st.star = e.target.checked; render() };
+$("#showhide").onchange = e => { st.showhide = e.target.checked; render() };
+$("#list").onclick = e => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const el = b.closest(".card"), id = el.id, a = b.dataset.a;
+  if (a === "draft") return el.querySelector(".draft").classList.toggle("open");
+  if (a === "copy") { const t = el.querySelector("pre").textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => b.textContent = "복사됨", () => b.textContent = "복사 실패 — 길게 눌러 복사");
+    return; }
+  if (mark[id] === a) delete mark[id]; else mark[id] = a;
+  save("wd-mark", mark); render();
+};
+
+// 알림 링크(#매물id)로 들어오면 걸러져 있어도 보이게 하고 그 카드로 간다
+const want = decodeURIComponent(location.hash.slice(1)), hit = DATA.items.find(d => d.id === want);
+if (hit) { st = {...st, kind:"", brand:"", src:"", star:false, showhide:true, grade:[...new Set([...st.grade, hit.grade])]} }
+render();
+if (hit) { const el = document.getElementById(want); if (el) { el.classList.add("hit"); el.scrollIntoView({block:"center"}) } }
+</script>
+</body>
+</html>
