@@ -22,7 +22,7 @@ from html import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENV = os.path.join(HERE, ".env")
-SRC = {"cafe": "시계거래소", "daangn": "당근", "bunjang": "번개장터"}
+SRC = {"cafe": "시계거래소", "daangn": "당근", "bunjang": "번개장터", "joongna": "중고나라"}
 
 
 def read_env():
