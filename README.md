@@ -76,4 +76,6 @@ py watch.py --grade 높음,중간,낮음
 - 작업 스케줄러 `watch-deal-keywords` 가 30분마다 `pyw watch.py` 를 부른다 (창 없음, 배터리에서도 실행). 끄기: `schtasks /Change /TN watch-deal-keywords /DISABLE`
 - 한 바퀴 약 3분. 같은 글은 가격이 바뀔 때만 다시 알린다 (`notified` 표).
 - 중고나라는 `HeadlessChrome` 이름을 403 으로 막는다 → 창 없는 브라우저의 이름에서 Headless 를 뺀다.
-- 시계거래소(카페)는 로그인된 브라우저로 사람이 읽어야 해서 여기서 보지 않는다.
+- `keywords.txt` 에 브랜드만 적으면(지금 설정) 그 브랜드의 새 글을 전부 읽고 분류되는 모든 모델을 필터에 건다. 당근은 `queries.py` 의 모델 검색어 묶음으로 나눠 찾는다. 한 바퀴 약 8분.
+- 시계거래소(카페)는 `cafe_watch.py` 가 따로 본다: 작업 스케줄러 `watch-deal-cafe` 가 08·13·18·22시에 Aside(로그인된 브라우저)에게 마지막 글번호 뒤의 새 글만 읽게 하고(읽기 전용), DB 에 넣은 뒤 `watch.py --no-collect` 로 알린다. 받은 자료는 `data/cafe_inc/`.
+- GitHub Actions 에서 돌릴 수 있는지 시험함(`cloud_probe.py`, 2026-12-18): 당근·번개장터는 열리고 **중고나라는 403** (브라우저 이름을 바꿔도 같음 → 주소 차단). 카페는 로그인 때문에 PC 에서만 된다.

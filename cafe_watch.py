@@ -35,6 +35,16 @@ PROMPT = """읽기 전용 작업입니다. 글쓰기, 댓글, 쪽지, 채팅, �
 마지막에 새 글 건수, 실패 건수, 저장 파일 경로만 한국어로 간단히 보고."""
 
 
+def fail(why, dry):
+    """못 읽었으면 기록하고 나에게 알린다 (조용히 넘어가지 않게)."""
+    log("카페: " + why)
+    if not dry:
+        import notify
+        env = notify.read_env()
+        if env.get("TELEGRAM_BOT_TOKEN") and env.get("TELEGRAM_CHAT_ID"):
+            notify.send(env, "시계거래소 새 글을 읽지 못했습니다: " + notify.escape(why))
+
+
 def main():
     dry = "--dry" in sys.argv
     con = db.connect()
@@ -52,11 +62,12 @@ def main():
         return
     files = [f for f in glob.glob(os.path.join(SESSIONS, "*", "artifacts", "cafe_new.json")) if os.path.getmtime(f) >= start]
     if not files:
-        log("카페: 결과 파일이 없습니다. " + tail.replace("\n", " "))
+        why = "Aside 크레딧이 없습니다 (402)" if "Insufficient credits" in tail else "결과 파일이 없습니다. " + tail.replace("\n", " ")[-150:]
+        fail(why, dry)
         return
     d = json.load(open(max(files, key=os.path.getmtime), encoding="utf-8"))
     if d.get("stopped"):
-        log("카페: 멈춤 — " + str(d["stopped"])[:200])
+        fail("멈춤 — " + str(d["stopped"])[:200], dry)
         return
     items = [x for x in d.get("list", []) if int(x["id"]) > last]
     if not items:
