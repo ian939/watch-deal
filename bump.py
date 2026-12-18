@@ -39,6 +39,8 @@ def ready():
     time.sleep(1.5)
     if "deviceLocked=1" in ph.sh("dumpsys trust"):
         raise ph.Stop("폰이 잠겨 있음 (비밀번호·지문 잠금은 풀 수 없음)")
+    if ph.find(ph.ui(), "unintentional_title", field=("rid",)):     # 삼성 '오동작 방지 필터' — adb 로 밀어도 안 풀린다
+        raise ph.Stop("폰에 '오동작 방지 필터' 가 떠 있음 (설정 > 디스플레이 > 실수로 인한 터치 방지 끄기, 또는 폰을 엎어 두지 않기)")
 
 
 def bunjang(dry):
