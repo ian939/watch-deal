@@ -12,7 +12,7 @@ con.row_factory = sqlite3.Row
 con.executescript(db.SCHEMA)
 with sync_playwright() as p:
     b = p.chromium.launch(headless=True)
-    ua = b.new_context().new_page().evaluate("navigator.userAgent").replace("Headless", "")
+    ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"   # 실행기는 리눅스라 윈도우 크롬 이름으로
     page = b.new_context(locale="ko-KR", viewport={"width": 1280, "height": 900}, user_agent=ua).new_page()
     for name, fn in (("daangn", lambda: daangn.collect(page, con, "튜더", "튜더 블랙베이")),
                      ("bunjang", lambda: bunjang.collect(page, con, "튜더", "튜더", max_more=1)),
