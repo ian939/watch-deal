@@ -13,19 +13,29 @@ STATE = os.path.join(HERE, "data", "naver_cookies.json")     # 네이버 로그�
 
 
 def open_ctx(p, headless):
-    kw = dict(user_data_dir=PROFILE, headless=headless, locale="ko-KR", viewport={"width": 1280, "height": 900},
+    kw = dict(user_data_dir=PROFILE, headless=headless, locale="ko-KR",
               args=["--disable-blink-features=AutomationControlled"])
+    if headless:
+        kw["viewport"] = {"width": 1280, "height": 900}
+    else:                       # 보이는 창은 실제 창 크기를 따른다 (고정하면 아래쪽 버튼이 화면 밖으로 잘린다)
+        kw["no_viewport"] = True
+        kw["args"].append("--start-maximized")
     try:
         ctx = p.chromium.launch_persistent_context(channel="chrome", **kw)      # 설치된 크롬
     except Exception:
         ctx = p.chromium.launch_persistent_context(**kw)
-    if os.path.exists(STATE):
-        ctx.add_cookies(json.load(open(STATE, encoding="utf-8")))
+    for f in (STATE, os.path.join(HERE, "data", "joongna_cookies.json")):
+        if os.path.exists(f):
+            ctx.add_cookies(json.load(open(f, encoding="utf-8")))
     return ctx
 
 
 def save(ctx):
-    json.dump([c for c in ctx.cookies() if "naver.com" in c["domain"]], open(STATE, "w", encoding="utf-8"))
+    cookies = ctx.cookies()
+    json.dump([c for c in cookies if "naver.com" in c["domain"]], open(STATE, "w", encoding="utf-8"))
+    jn = [c for c in cookies if "joongna.com" in c["domain"]]      # 중고나라 로그인도 갱신된 값으로 적어 둔다 (옛 값을 다시 넣으면 로그인이 풀린다)
+    if jn:
+        json.dump(jn, open(os.path.join(HERE, "data", "joongna_cookies.json"), "w", encoding="utf-8"))
 
 
 def logged_in(ctx):
