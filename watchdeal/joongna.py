@@ -57,10 +57,10 @@ def _utc(kst_text):
         return None
 
 
-def collect(page, con, brand, query):
+def collect(page, con, brand, query, max_pages=MAX_PAGES):
     since = (datetime.now(timezone.utc) - timedelta(days=DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     found = new = 0
-    for n in range(1, MAX_PAGES + 1):
+    for n in range(1, max_pages + 1):
         resp = page.goto(f"https://web.joongna.com/search/{quote(query)}?sortType=RECENT_SORT&page={n}", wait_until="domcontentloaded", timeout=45000)
         if not resp or resp.status != 200:
             db.log_run(con, "joongna", query, found, new, f"http {resp.status if resp else None} (쪽 {n})")

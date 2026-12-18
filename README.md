@@ -59,3 +59,21 @@ py deals.py --out 경로.md        # 저평가 후보 + 연락 초안 (연락은
 `py run.py joongna [--brand 튜더]` — web.joongna.com 검색을 브랜드 이름으로 최신순 50건씩 넘기며 최근 35일·150만원 이상만 저장하고,
 이어서 상세 화면에서 본문과 직거래 좌표를 채운다. 자료는 화면 원문 안 `self.__next_f.push(...)` 조각에 실려 온다 (별도 API 호출 없음).
 시계거래소 카페 양식 그대로 올린 글이 많아 다른 채널과 겹치는 글은 (브랜드·제목 앞부분·가격)으로 하나만 남긴다.
+
+## 키워드 감시 (30분마다)
+
+`keywords.txt`(git 제외)에 한 줄에 하나씩 키워드를 적어 두면 `py watch.py` 가
+당근·번개장터·중고나라에서 그 키워드의 최신 글 한 쪽씩만 읽고 → 후보를 다시 계산하고(`deals.py`) →
+키워드에 걸리면서 깎아서라도 순차익 50만원이 되는 글(신뢰도 높음·중간)만 텔레그램으로 보낸다.
+
+```
+py watch.py --dry          # 보내지 않고 내용만 data/watch.log 에
+py watch.py --no-collect   # 수집 없이 계산·알림만
+py watch.py --push         # 알림을 보냈으면 docs/index.html 도 올린다
+py watch.py --grade 높음,중간,낮음
+```
+
+- 작업 스케줄러 `watch-deal-keywords` 가 30분마다 `pyw watch.py` 를 부른다 (창 없음, 배터리에서도 실행). 끄기: `schtasks /Change /TN watch-deal-keywords /DISABLE`
+- 한 바퀴 약 3분. 같은 글은 가격이 바뀔 때만 다시 알린다 (`notified` 표).
+- 중고나라는 `HeadlessChrome` 이름을 403 으로 막는다 → 창 없는 브라우저의 이름에서 Headless 를 뺀다.
+- 시계거래소(카페)는 로그인된 브라우저로 사람이 읽어야 해서 여기서 보지 않는다.

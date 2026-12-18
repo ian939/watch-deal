@@ -3,6 +3,7 @@
   py notify.py setup            봇에게 아무 말이나 보낸 뒤 실행 → 내 채팅방 번호를 찾아 .env 에 적는다
   py notify.py test             시험 문자 한 통
   py notify.py deals [--dry]    새로 생긴 후보만 묶어서 한 통 (data/deals.json 기준, 보낸 것은 다시 안 보냄)
+                                --keywords keywords.txt 를 붙이면 등록한 키워드에 걸리는 글만
 
 .env (이 폴더, git 에 올리지 않음):
   TELEGRAM_BOT_TOKEN=...        BotFather 가 준 값
@@ -89,16 +90,22 @@ def deals(env, a):
     seen = {(r[0], r[1]) for r in con.execute("select id, price from notified")}
     grades, kinds = a.grade.split(","), a.kind.split(",")
     new = [x for x in d["items"] if x["grade"] in grades and x["kind"] in kinds and (x["id"], x["price"]) not in seen]   # 가격이 바뀌면 다시 알린다
+    if a.keywords:                                            # 등록한 키워드에 걸리는 글만
+        from watchdeal import keywords
+        kws = keywords.load(a.keywords)
+        for x in new:
+            x["kw"] = keywords.hit(kws, x["brand"], x["model"], x["ref"], x["title"])
+        new = [x for x in new if x["kw"]]
     new.sort(key=lambda x: -x["profit"])
     if not new:
         print("새 후보 없음")
         return
     page = env.get("PAGE_URL", "").rstrip("/")
-    lines = [f"<b>새 후보 {len(new)}건</b> ({d['meta']['made']} 기준, 호가 기준 추정)"]
+    lines = [f"<b>{'키워드 매물' if a.keywords else '새 후보'} {len(new)}건</b> ({d['meta']['made']} 기준, 추정값)"]
     for x in new[:a.max]:
         risk = [f for f in x["flags"] if any(w in f for w in ("너무 쌈", "선입금", "고장", "정품"))]
         spec = " · ".join(str(v) for v in (x["ref"], x["year"] or "연식 모름", "구성 모름" if x["pkg"] == "불명" else x["pkg"]) if v)
-        lines += ["", f"<b>{escape(x['brand'])} {escape(x['model'])}</b> {escape(x['mat'])} [{x['kind'][:2]}·신뢰도 {x['grade']}]",
+        lines += ["", *([f"🔎 {escape(x['kw'])}"] if x.get("kw") else []), f"<b>{escape(x['brand'])} {escape(x['model'])}</b> {escape(x['mat'])} [{x['kind'][:2]}·신뢰도 {x['grade']}]",
                   escape(spec),
                   f"호가 {man(x['price'])} → 예상 {man(x['resale'])} · 순차익 <b>{man(x['profit'])}</b>만"
                   + (f" · 제안가 {man(x['offer'])}" if x["kind"] == "네고 후보" else ""),
@@ -106,7 +113,7 @@ def deals(env, a):
         if risk:
             lines.append("⚠ " + escape(" / ".join(risk)))
         links = [f'<a href="{escape(x["url"])}">매물</a>']
-        if page:
+        if page and not a.no_page:
             links.append(f'<a href="{page}/#{urllib.parse.quote(x["id"])}">계산·초안</a>')
         lines.append(" | ".join(links))
     if len(new) > a.max:
@@ -130,6 +137,8 @@ if __name__ == "__main__":
     ap.add_argument("--grade", default="높음,중간")
     ap.add_argument("--kind", default="바로 후보,네고 후보")
     ap.add_argument("--max", type=int, default=12)
+    ap.add_argument("--keywords", help="키워드 목록 파일. 주면 거기 걸리는 글만 알린다")
+    ap.add_argument("--no-page", action="store_true", help="후보 화면 링크를 붙이지 않는다 (화면을 아직 안 올렸을 때)")
     a = ap.parse_args()
     env = read_env()
     if a.cmd == "setup":

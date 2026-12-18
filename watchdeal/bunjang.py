@@ -24,7 +24,7 @@ def _find_products(o, out):
             _find_products(v, out)
 
 
-def collect(page, con, brand, query):
+def collect(page, con, brand, query, max_more=MAX_MORE):
     """시계 카테고리 · 최근 한 달 등록 · 예약/판매완료 포함 · 최신순으로 열고 '더보기'를 끝까지 누른다."""
     items = {}
 
@@ -42,7 +42,7 @@ def collect(page, con, brand, query):
     try:
         page.goto(url, wait_until="networkidle", timeout=45000)
         stale = 0
-        for _ in range(MAX_MORE):
+        for _ in range(max_more):
             before = len(items)
             btn = page.get_by_text("더보기", exact=True)
             if btn.count():      # 첫 쪽 뒤에만 버튼이 있고, 그다음부터는 아래로 내리면 이어서 불러온다
