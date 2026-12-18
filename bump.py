@@ -140,6 +140,7 @@ def main():
     only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
     problems = []
     try:
+        ph.take_phone()
         ready()
         for name, key, fn in (("번개장터", "bunjang", bunjang), ("당근", "daangn", daangn)):
             if only and only != key:
@@ -155,6 +156,7 @@ def main():
         problems.append(str(e))
     except Exception as e:
         problems.append(f"오류 {type(e).__name__} {str(e)[:150]}")
+    ph.free_phone()
     for p in problems:
         log("문제: " + p)
     if problems and not dry:

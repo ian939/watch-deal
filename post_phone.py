@@ -36,6 +36,26 @@ class Stop(Exception):
     pass
 
 
+LOCK = os.path.join(HERE, "data", "phone.lock")
+
+
+def take_phone(wait=420):
+    """폰은 한 번에 한 작업만 쓴다 (채팅 응대·끌어올리기·글 올리기). 다른 작업이 쓰는 중이면 기다린다."""
+    end = time.time() + wait
+    while os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 15 * 60:
+        if time.time() > end:
+            raise Stop("폰을 다른 작업이 계속 쓰고 있음")
+        time.sleep(10)
+    open(LOCK, "w").write(str(os.getpid()))
+
+
+def free_phone():
+    try:
+        os.remove(LOCK)
+    except OSError:
+        pass
+
+
 def adb(*a, raw=False, check=False):
     r = subprocess.run([ADB, *a], capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if check and r.returncode:
@@ -154,8 +174,8 @@ def start_clip_server():
     adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}", check=True)
 
 
-def paste_into(pkg, text, focus):
-    """text 를 폰 클립보드에 넣고, pkg 앱으로 돌아와 focus() 가 고른 칸에 붙인다."""
+def copy_to_phone(text):
+    """text 를 폰 클립보드에 넣는다 (폰 브라우저가 앞에 뜬 채로 끝난다)."""
     CLIP["text"], CLIP["n"] = text, CLIP["n"] + 1
     sh(f"am start -a android.intent.action.VIEW -d http://localhost:{PORT}/{CLIP['n']} -e com.android.browser.application_id watchdeal")
     wait_for("localhost", 15)             # 브라우저 주소창. 웹 화면 안의 버튼은 요소 목록에 안 나와 자리로 누른다
@@ -165,6 +185,11 @@ def paste_into(pkg, text, focus):
             break
     else:
         raise Stop("폰 브라우저에서 복사가 되지 않음")
+
+
+def paste_into(pkg, text, focus):
+    """text 를 폰 클립보드에 넣고, pkg 앱으로 돌아와 focus() 가 고른 칸에 붙인다."""
+    copy_to_phone(text)
     launch(pkg)
     focus()
     key(279)                              # 붙여넣기
@@ -383,6 +408,7 @@ def main():
         sys.exit("폰이 연결돼 있지 않습니다 (USB 디버깅 허용 확인).")
     if not submit and len(keys) > 1:
         sys.exit("등록 버튼을 누르지 않는 방식은 시계를 하나씩만 할 수 있습니다 (앱마다 쓰던 글이 하나뿐). 여러 개는 --submit 과 함께.")
+    take_phone()
     sh("input keyevent 224")              # 화면 켜기
     start_clip_server()
     try:
@@ -398,6 +424,7 @@ def main():
                     print(f"{k} {name}: 멈춤 — {e}", flush=True)
     finally:
         adb("reverse", "--remove", f"tcp:{PORT}")
+        free_phone()
         if submit:
             sh("input keyevent 3")
 
